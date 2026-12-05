@@ -7,7 +7,8 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/shared/FilterBar.vue';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { Tag } from '@/components/ui/Tag';
+import { RowActions } from '@/components/ui/RowActions';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import RoleModal from './components/role-modal.vue';
 import { useDataTable } from '@/composables/useDataTable';
@@ -142,30 +143,15 @@ async function hapus(row: RoleRow): Promise<void> {
                     <span class="tabular-nums">{{ value }}</span>
                 </template>
                 <template #cell-is_active="{ value }">
-                    <Badge :variant="value ? 'success' : 'muted'">{{ value ? t('roles.statusActive') : t('roles.statusInactive') }}</Badge>
+                    <Tag :label="value ? t('roles.statusActive') : t('roles.statusInactive')" :variant="value ? 'success' : 'muted'" />
                 </template>
                 <template #actions="{ row }">
-                    <div class="flex justify-end gap-1">
-                        <Button
-                            v-if="can('update', 'role-management') && row.name !== 'super-admin'"
-                            variant="ghost"
-                            size="icon-xs"
-                            :aria-label="t('roles.actionEdit')"
-                            @click="openEdit(row)"
-                        >
-                            <Pencil class="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                            v-if="can('delete', 'role-management') && row.name !== 'super-admin'"
-                            variant="ghost"
-                            size="icon-xs"
-                            class="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                            :aria-label="t('roles.actionDelete')"
-                            @click="hapus(row)"
-                        >
-                            <Trash2 class="h-3.5 w-3.5" />
-                        </Button>
-                    </div>
+                    <RowActions
+                        :items="[
+                            { label: t('roles.actionEdit'), icon: Pencil, onClick: () => openEdit(row), show: can('update', 'role-management') && row.name !== 'super-admin' },
+                            { label: t('roles.actionDelete'), icon: Trash2, variant: 'destructive', onClick: () => hapus(row), show: can('delete', 'role-management') && row.name !== 'super-admin' },
+                        ]"
+                    />
                 </template>
             </DataTable>
         </div>

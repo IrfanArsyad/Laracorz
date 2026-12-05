@@ -6,9 +6,9 @@ import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/shared/FilterBar.vue';
-import { Select } from '@/components/ui/Select';
 import { DataTable, type Column } from '@/components/ui/DataTable';
-import { Badge } from '@/components/ui/Badge';
+import { Tag } from '@/components/ui/Tag';
+import { RowActions } from '@/components/ui/RowActions';
 import { Button } from '@/components/ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/Modal';
 import { useDataTable } from '@/composables/useDataTable';
@@ -111,23 +111,13 @@ async function copyDetail(row: LogRow): Promise<void> {
             <FilterBar
                 v-model:search="state.search"
                 :placeholder="t('logs.system.searchPlaceholder')"
-                :filters-count="(state.filters.level ? 1 : 0) + (state.filters.date ? 1 : 0)"
                 scope="system-log"
                 :state="state"
-                @reset="state.filters.level = null; state.filters.date = null; state.search = ''"
-            >
-                <div class="min-w-[180px]">
-                    <Select
-                        v-model="state.filters.date"
-                        :options="dateOptions"
-                        :placeholder="t('logs.system.filterAllDates')"
-                        clearable
-                    />
-                </div>
-                <div class="min-w-[160px]">
-                    <Select v-model="state.filters.level" :options="levelOptions" :placeholder="t('logs.system.filterAllLevels')" clearable />
-                </div>
-            </FilterBar>
+                :fields="[
+                    { key: 'date', options: dateOptions, placeholder: t('logs.system.filterAllDates'), class: 'min-w-[180px]' },
+                    { key: 'level', options: levelOptions, placeholder: t('logs.system.filterAllLevels') },
+                ]"
+            />
 
             <DataTable
                 :data="data"
@@ -140,9 +130,7 @@ async function copyDetail(row: LogRow): Promise<void> {
                     <span class="text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">{{ shortTime(value as string) }}</span>
                 </template>
                 <template #cell-level="{ value }">
-                    <Badge :variant="((LOG_LEVELS as any)[value as string]?.color ?? 'muted')" class="text-xs uppercase">
-                        {{ (LOG_LEVELS as any)[value as string]?.label ?? value }}
-                    </Badge>
+                    <Tag :value="value as string" :options="LOG_LEVELS" uppercase />
                 </template>
                 <template #cell-channel="{ value }">
                     <span class="font-mono text-xs text-[var(--text-muted)]">{{ value }}</span>
@@ -150,13 +138,11 @@ async function copyDetail(row: LogRow): Promise<void> {
                 <template #cell-message="{ row }">
                     <div class="flex items-center gap-2">
                         <span class="text-sm text-[var(--text-default)]" :title="row.message">{{ clipMessage(row.message) }}</span>
-                        <Badge v-if="row.exception" variant="warning" class="text-[10px] shrink-0">trace</Badge>
+                        <Tag v-if="row.exception" label="trace" variant="warning" class="text-[10px]" />
                     </div>
                 </template>
                 <template #actions="{ row }">
-                    <Button size="icon-xs" variant="ghost" :aria-label="t('common.detail')" @click.stop="detail.open(row as LogRow)">
-                        <Eye class="h-3.5 w-3.5" />
-                    </Button>
+                    <RowActions :items="[{ label: t('common.detail'), icon: Eye, onClick: () => detail.open(row as LogRow) }]" />
                 </template>
             </DataTable>
         </div>
@@ -164,9 +150,7 @@ async function copyDetail(row: LogRow): Promise<void> {
         <Modal v-model="detail.isOpen.value" size="xl" :body-padding="false">
             <ModalHeader>
                 <div v-if="detail.data.value" class="flex items-center gap-2.5 flex-wrap">
-                    <Badge :variant="((LOG_LEVELS as any)[detail.data.value.level]?.color ?? 'muted')" class="uppercase">
-                        {{ (LOG_LEVELS as any)[detail.data.value.level]?.label ?? detail.data.value.level }}
-                    </Badge>
+                    <Tag :value="detail.data.value.level" :options="LOG_LEVELS" uppercase />
                     <span class="font-mono text-xs text-[var(--text-muted)]">{{ detail.data.value.channel }}</span>
                     <span class="text-xs text-[var(--text-muted)] tabular-nums">·</span>
                     <span class="text-xs text-[var(--text-muted)] tabular-nums">{{ detail.data.value.created_at }}</span>

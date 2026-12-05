@@ -254,6 +254,31 @@ Soft-tone style (bukan solid mencolok).
 
 Variants: `default | secondary | muted | outline | success | warning | destructive | info | solid`.
 
+Badge selalu satu baris (`whitespace-nowrap`). Untuk nilai enum, pakai `Tag`.
+
+### `Tag`
+
+Badge yang membaca label + warna dari peta enum (`@/types/enums`). Ganti pola `(ENUM as any)[value]?.color` dengan ini.
+
+```vue
+<Tag :value="row.action" :options="ADMIN_LOG_ACTIONS" />   <!-- "Login Gagal", warning -->
+<Tag :value="row.status" :options="USER_STATUS" />
+<Tag :value="row.level" :options="LOG_LEVELS" uppercase />
+<Tag :value="row.module" mono />                           <!-- kode/slug, muted -->
+<Tag :value="row.role?.display_name" />                    <!-- kosong → "—" -->
+<Tag :label="active ? 'Aktif' : 'Nonaktif'" :variant="active ? 'success' : 'muted'" />
+```
+
+| Prop | Tipe | Keterangan |
+|---|---|---|
+| `value` | `string \| number \| boolean \| null` | Kunci yang dicari di `options` |
+| `options` | `Record<string, { label, color }>` | Peta enum. Nilai yang tak dikenal tampil apa adanya, warna `muted` |
+| `label` / `variant` | `string` / `BadgeVariant` | Paksa label/warna, abaikan `options` |
+| `fallback` | `string` | Teks saat `value` kosong (default `—`) |
+| `mono`, `uppercase` | `boolean` | Font mono / huruf kapital |
+
+Slot default menerima `{ label }` kalau perlu isi custom.
+
 ### `Avatar`
 
 ```vue
@@ -502,6 +527,32 @@ async function hapus(row) {
 
 `align`: `start | center | end`.
 
+> Jangan pakai `DropdownMenu` di dalam sel tabel — menunya `absolute` dan terpotong `overflow-x-auto`. Pakai `RowActions`.
+
+### `RowActions`
+
+Tombol ⋮ untuk aksi per baris. Menu di-teleport ke `<body>` (posisi `fixed`, `z-[60]`), jadi tidak terpotong tabel dan tetap di atas Modal; otomatis membuka ke atas kalau mentok bawah layar, dan menutup saat scroll/resize.
+
+```vue
+<template #actions="{ row }">
+  <RowActions
+    :items="[
+      { label: t('users.actionDetail'), icon: Eye, onClick: () => openDetail(row) },
+      { label: t('users.actionEdit'), icon: Pencil, onClick: () => openEdit(row), show: can('update', 'user-management') },
+      { label: 'Buka halaman', icon: ExternalLink, href: `/users/${row.id}` },
+      { label: t('users.actionDelete'), icon: Trash2, variant: 'destructive', onClick: () => hapus(row) },
+    ]"
+  />
+</template>
+```
+
+`RowActionItem`: `label`, `icon?`, `onClick?`, `href?` (Inertia `<Link>`), `variant?: 'default' | 'destructive'`, `show?` (default `true`), `disabled?`.
+
+- Item `show: false` tidak dirender; kalau semua tersembunyi, tombol ⋮ juga hilang.
+- Separator otomatis disisipkan sebelum item destructive pertama.
+- Item custom: taruh `DropdownMenuItem` di slot default (slot menerima `{ close }`).
+- Keyboard: Enter/Space/↓ membuka & fokus item pertama, ↑/↓/Home/End navigasi, Esc menutup & mengembalikan fokus.
+
 ### `Tooltip`, `Popover`, `Drawer`
 
 ```vue
@@ -592,7 +643,10 @@ const selected = ref<Array<number>>([]);
 
     <!-- action column (kanan) -->
     <template #actions="{ row }">
-      <Button size="icon-xs" variant="ghost" @click="edit(row)"><Pencil /></Button>
+      <RowActions :items="[
+        { label: 'Ubah', icon: Pencil, onClick: () => edit(row) },
+        { label: 'Hapus', icon: Trash2, variant: 'destructive', onClick: () => hapus(row) },
+      ]" />
     </template>
 
     <!-- bulk action bar (atas, muncul saat ada selected) -->
@@ -628,25 +682,30 @@ Layout: total info | nav `« ‹ [input N] dari M › »` | per-page selector.
 
 ### `FilterBar` (di `components/shared/`)
 
-Toolbar collapsible — search inline, filter selects tersembunyi di panel.
+Toolbar di atas tabel: search + dropdown filter + tombol Reset, opsional saved views. Selalu tampak (tidak collapsible).
 
 ```vue
 <FilterBar
   v-model:search="state.search"
-  placeholder="Cari..."
-  :filters-count="filtersCount"
-  @reset="resetFilters"
->
-  <FormField label="Role">
-    <Select v-model="state.filters.role_id" :options="roleOptions" placeholder="Semua" clearable />
-  </FormField>
-  <FormField label="Status">
-    <Select v-model="state.filters.status" :options="statusOptions" placeholder="Semua" clearable />
-  </FormField>
-</FilterBar>
+  :state="state"
+  scope="users"
+  placeholder="Cari nama atau email"
+  :fields="[
+    { key: 'role_id', options: roleOptions, placeholder: 'Semua role', searchable: true },
+    { key: 'status', options: statusOptions, placeholder: 'Semua status' },
+  ]"
+/>
 ```
 
-`filtersCount`: jumlah filter aktif (untuk badge angka di tombol Filter).
+`state` = objek reactive dari `useDataTable` (`{ search, filters }`).
+
+| Prop | Keterangan |
+|---|---|
+| `fields` | `FilterField[]` — tiap item jadi `Select` (clearable) yang terikat ke `state.filters[key]`. Field: `key`, `options`, `placeholder?`, `searchable?`, `class?` (default `min-w-[160px]`). Butuh `state` |
+| `filtersCount` | Opsional. Kalau kosong, dihitung dari `fields` yang bernilai |
+| `scope` | Kunci saved views di localStorage. Kalau diisi (bersama `state`), baris saved views muncul |
+
+Reset otomatis mengosongkan search + semua `fields`, lalu emit `reset` (pakai kalau ada filter lain yang perlu dibersihkan). Filter non-dropdown (DatePicker dll) taruh di slot default.
 
 ### `Tabs`
 

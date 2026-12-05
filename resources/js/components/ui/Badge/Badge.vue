@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { cva, type VariantProps } from 'class-variance-authority';
+import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
+import type { BadgeVariant } from './types';
 
 const badgeVariants = cva(
-    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-5 border ring-1 ring-inset ring-transparent transition-colors',
+    'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-5 border ring-1 ring-inset ring-transparent transition-colors',
     {
         variants: {
             variant: {
@@ -25,10 +26,8 @@ const badgeVariants = cva(
     },
 );
 
-type Variants = VariantProps<typeof badgeVariants>;
-
 const props = withDefaults(
-    defineProps<{ variant?: Variants['variant']; class?: string }>(),
+    defineProps<{ variant?: BadgeVariant; class?: string }>(),
     { variant: 'default' },
 );
 const classes = computed(() => cn(badgeVariants({ variant: props.variant }), props.class));

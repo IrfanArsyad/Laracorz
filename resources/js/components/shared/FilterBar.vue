@@ -3,7 +3,9 @@ import { computed, ref } from 'vue';
 import { Search, X, Star, Plus, Check, Bookmark } from 'lucide-vue-next';
 import { useI18n } from 'vue-i18n';
 import { cn } from '@/lib/utils';
+import { Select } from '@/components/ui/Select';
 import { useSavedFilters, type SavedView } from '@/composables/useSavedFilters';
+import type { FilterField } from './FilterBar.types';
 
 const { t } = useI18n();
 
@@ -21,12 +23,23 @@ const { t } = useI18n();
  *
  * Pakai prop `state` (reactive) untuk dukung save view. state.search & state.filters
  * akan disinkronkan saat apply view.
+ *
+ * Dropdown filter cukup dideklarasikan lewat `fields` — jumlah filter aktif & reset
+ * dihitung otomatis dari `state.filters`:
+ *
+ *   <FilterBar v-model:search="state.search" :state="state" scope="drivers"
+ *       :fields="[{ key: 'sim_status', options: simOptions, placeholder: 'Semua status SIM' }]" />
+ *
+ * Slot default tetap ada untuk filter non-dropdown (DatePicker, dll).
  */
 const props = withDefaults(
     defineProps<{
         search: string;
         placeholder?: string;
-        /** jumlah filter aktif untuk visual cue di reset button */
+        /** Dropdown filter, terikat ke `state.filters[key]`. Butuh `state`. */
+        fields?: FilterField[];
+        /** jumlah filter aktif untuk visual cue di reset button.
+         *  Kalau tidak diisi, dihitung dari `fields` yang bernilai. */
         filtersCount?: number;
         /** scope key untuk saved views (mis. 'users', 'roles', 'admin-log').
          *  Kalau diisi, baris saved views akan muncul. */
@@ -35,7 +48,7 @@ const props = withDefaults(
         state?: { search: string; filters: Record<string, unknown> };
         class?: string;
     }>(),
-    { filtersCount: 0 },
+    { placeholder: undefined, fields: () => [], filtersCount: undefined, scope: undefined, state: undefined, class: undefined },
 );
 
 const emit = defineEmits<{
@@ -43,7 +56,27 @@ const emit = defineEmits<{
     reset: [];
 }>();
 
-const hasAnyFilter = computed(() => props.search.length > 0 || props.filtersCount > 0);
+function isFilled(v: unknown): boolean {
+    return v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0);
+}
+
+const activeCount = computed(
+    () => props.filtersCount ?? props.fields.filter((f) => isFilled(props.state?.filters[f.key])).length,
+);
+
+const hasAnyFilter = computed(() => props.search.length > 0 || activeCount.value > 0);
+
+function fieldValue(key: string): string | number | null {
+    const v = props.state?.filters[key];
+    return typeof v === 'string' || typeof v === 'number' ? v : null;
+}
+
+function setField(key: string, value: string | number | null): void {
+    // `state` adalah reactive object milik halaman (useDataTable) — sengaja dimutasi
+    // di sini, sama seperti saved views, supaya halaman tidak perlu handler sendiri.
+    const filters = props.state?.filters;
+    if (filters) filters[key] = value;
+}
 
 // ─── Saved views ────────────────────────────────────────────────────────
 const enabled = computed(() => Boolean(props.scope && props.state));
@@ -83,6 +116,8 @@ function removeView(id: string, e: Event): void {
 
 function clearAll(): void {
     saved.clearActive();
+    for (const f of props.fields) setField(f.key, null);
+    emit('update:search', '');
     emit('reset');
 }
 </script>
@@ -112,8 +147,20 @@ function clearAll(): void {
                 </button>
             </div>
 
-            <!-- Inline filter selects (slot) -->
-            <div v-if="$slots.default" class="flex flex-wrap items-center gap-2">
+            <!-- Inline filter: dropdown dari `fields` + slot untuk filter custom -->
+            <div v-if="(fields.length && state) || $slots.default" class="flex flex-wrap items-center gap-2">
+                <template v-if="state">
+                    <div v-for="f in fields" :key="f.key" :class="f.class ?? 'min-w-[160px]'">
+                        <Select
+                            :model-value="fieldValue(f.key)"
+                            :options="f.options"
+                            :placeholder="f.placeholder"
+                            :searchable="f.searchable"
+                            clearable
+                            @update:model-value="(v) => setField(f.key, v)"
+                        />
+                    </div>
+                </template>
                 <slot />
             </div>
 

@@ -18,8 +18,8 @@ import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/shared/FilterBar.vue';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
-import { Badge } from '@/components/ui/Badge';
-import { Select } from '@/components/ui/Select';
+import { Tag } from '@/components/ui/Tag';
+import { RowActions } from '@/components/ui/RowActions';
 import { FormField } from '@/components/ui/FormField';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/DropdownMenu';
@@ -64,12 +64,6 @@ const selected = ref<Array<number | string>>([]);
 const { confirm } = useConfirm();
 const { can } = usePermission();
 
-const filtersCount = computed(() => {
-    let n = 0;
-    if (state.filters.role_id) n++;
-    if (state.filters.status) n++;
-    return n;
-});
 
 const columns = computed<Column[]>(() => [
     { key: 'name', label: t('users.columnName'), sortable: true },
@@ -161,12 +155,6 @@ async function hapusBulk(): Promise<void> {
 function toggleTrashed(): void {
     router.get('/users', { trashed: !props.trashed ? 1 : undefined }, { preserveState: true, preserveScroll: true });
 }
-
-function resetFilters(): void {
-    state.search = '';
-    state.filters.role_id = null;
-    state.filters.status = null;
-}
 </script>
 
 <template>
@@ -207,29 +195,13 @@ function resetFilters(): void {
             <FilterBar
                 v-model:search="state.search"
                 :placeholder="t('users.searchPlaceholder')"
-                :filters-count="filtersCount"
                 scope="users"
                 :state="state"
-                @reset="resetFilters"
-            >
-                <div class="min-w-[160px]">
-                    <Select
-                        v-model="state.filters.role_id"
-                        :options="roleOptions"
-                        :placeholder="t('users.filterAllRoles')"
-                        clearable
-                        searchable
-                    />
-                </div>
-                <div class="min-w-[160px]">
-                    <Select
-                        v-model="state.filters.status"
-                        :options="statusOptions"
-                        :placeholder="t('users.filterAllStatuses')"
-                        clearable
-                    />
-                </div>
-            </FilterBar>
+                :fields="[
+                    { key: 'role_id', options: roleOptions, placeholder: t('users.filterAllRoles'), searchable: true },
+                    { key: 'status', options: statusOptions, placeholder: t('users.filterAllStatuses') },
+                ]"
+            />
 
             <DataTable
                 :data="data"
@@ -253,51 +225,23 @@ function resetFilters(): void {
                     </div>
                 </template>
                 <template #cell-role="{ row }">
-                    <Badge variant="muted">{{ row.role?.display_name ?? '—' }}</Badge>
+                    <Tag :value="row.role?.display_name" />
                 </template>
                 <template #cell-status="{ value }">
-                    <Badge :variant="((USER_STATUS as any)[String(value)]?.color ?? 'muted')">
-                        {{ (USER_STATUS as any)[String(value)]?.label ?? value }}
-                    </Badge>
+                    <Tag :value="value as string" :options="USER_STATUS" />
                 </template>
                 <template #cell-last_login_at="{ value }">
                     <span class="text-[var(--text-muted)] text-xs">{{ value ?? '—' }}</span>
                 </template>
                 <template #actions="{ row }">
-                    <div class="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon-xs" :aria-label="t('users.actionDetail')" @click="openDetail(row)">
-                            <Eye class="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                            v-if="can('update', 'user-management') && !trashed"
-                            variant="ghost"
-                            size="icon-xs"
-                            :aria-label="t('users.actionEdit')"
-                            @click="openEdit(row)"
-                        >
-                            <Pencil class="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                            v-if="trashed"
-                            variant="ghost"
-                            size="icon-xs"
-                            class="text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]"
-                            :aria-label="t('users.actionRestore')"
-                            @click="pulihkan(row)"
-                        >
-                            <RefreshCcw class="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                            v-if="can('delete', 'user-management') && !trashed"
-                            variant="ghost"
-                            size="icon-xs"
-                            class="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                            :aria-label="t('users.actionDelete')"
-                            @click="hapus(row)"
-                        >
-                            <Trash2 class="h-3.5 w-3.5" />
-                        </Button>
-                    </div>
+                    <RowActions
+                        :items="[
+                            { label: t('users.actionDetail'), icon: Eye, onClick: () => openDetail(row) },
+                            { label: t('users.actionEdit'), icon: Pencil, onClick: () => openEdit(row), show: can('update', 'user-management') && !trashed },
+                            { label: t('users.actionRestore'), icon: RefreshCcw, onClick: () => pulihkan(row), show: trashed },
+                            { label: t('users.actionDelete'), icon: Trash2, variant: 'destructive', onClick: () => hapus(row), show: can('delete', 'user-management') && !trashed },
+                        ]"
+                    />
                 </template>
                 <template #bulk-actions>
                     <Button variant="destructive" size="sm" @click="hapusBulk">

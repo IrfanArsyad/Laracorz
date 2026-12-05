@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/shared/FilterBar.vue';
 import { Button } from '@/components/ui/Button';
 import { DataTable, type Column } from '@/components/ui/DataTable';
+import { RowActions } from '@/components/ui/RowActions';
 import { useDataTable } from '@/composables/useDataTable';
 import { useConfirm } from '@/composables/useConfirm';
 import type { Paginated } from '@/types';
@@ -39,14 +40,12 @@ async function hapus(row: { id: number; name: string }): Promise<void> {
         <FilterBar v-model:search="state.search" />
         <DataTable :data="data" :columns="columns" :sort="state.sort" :direction="state.direction" @sort="sortBy">
             <template #actions="{ row }">
-                <div class="flex justify-end gap-1">
-                    <Link :href="`/{{kebabPlural}}/${row.id}/edit`" class="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent">
-                        <Pencil class="h-3.5 w-3.5" />
-                    </Link>
-                    <button class="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10" @click="hapus(row)">
-                        <Trash2 class="h-3.5 w-3.5" />
-                    </button>
-                </div>
+                <RowActions
+                    :items="[
+                        { label: 'Ubah', icon: Pencil, href: `/{{kebabPlural}}/${row.id}/edit` },
+                        { label: 'Hapus', icon: Trash2, variant: 'destructive', onClick: () => hapus(row as { id: number; name: string }) },
+                    ]"
+                />
             </template>
         </DataTable>
     </AppLayout>

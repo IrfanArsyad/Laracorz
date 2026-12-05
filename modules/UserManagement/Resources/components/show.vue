@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { DetailModal } from '@/components/ui/Modal';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
 import { DescriptionList } from '@/components/ui/DescriptionList';
-import { Badge } from '@/components/ui/Badge';
+import { Tag } from '@/components/ui/Tag';
 import { Avatar } from '@/components/ui/Avatar';
 import { USER_STATUS, ADMIN_LOG_ACTIONS } from '@/types/enums';
 import type { User } from '@/types';
@@ -74,9 +74,7 @@ const items = computed(() => {
                         :key="log.id"
                         class="py-2 text-sm flex items-center gap-2"
                     >
-                        <Badge :variant="(ADMIN_LOG_ACTIONS as any)[log.action]?.color ?? 'muted'">
-                            {{ (ADMIN_LOG_ACTIONS as any)[log.action]?.label ?? log.action }}
-                        </Badge>
+                        <Tag :value="log.action" :options="ADMIN_LOG_ACTIONS" />
                         <span>{{ log.description }}</span>
                         <span class="ml-auto text-xs text-[var(--text-muted)]">{{ log.created_at }}</span>
                     </li>

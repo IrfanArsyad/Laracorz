@@ -6,10 +6,10 @@ import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/shared/FilterBar.vue';
-import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { DataTable, type Column } from '@/components/ui/DataTable';
-import { Badge } from '@/components/ui/Badge';
+import { Tag } from '@/components/ui/Tag';
+import { RowActions } from '@/components/ui/RowActions';
 import { Button } from '@/components/ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/Modal';
 import { useDataTable } from '@/composables/useDataTable';
@@ -72,15 +72,10 @@ const actionOptions = Object.entries(ADMIN_LOG_ACTIONS).map(([k, v]) => ({ label
             <FilterBar
                 v-model:search="state.search"
                 :placeholder="t('logs.admin.searchPlaceholder')"
-                :filters-count="state.filters.action ? 1 : 0"
                 scope="admin-log"
                 :state="state"
-                @reset="state.filters.action = null; state.search = ''"
-            >
-                <div class="min-w-[180px]">
-                    <Select v-model="state.filters.action" :options="actionOptions" :placeholder="t('logs.admin.filterAllActions')" clearable />
-                </div>
-            </FilterBar>
+                :fields="[{ key: 'action', options: actionOptions, placeholder: t('logs.admin.filterAllActions'), class: 'min-w-[180px]' }]"
+            />
 
             <DataTable
                 :data="data"
@@ -89,17 +84,13 @@ const actionOptions = Object.entries(ADMIN_LOG_ACTIONS).map(([k, v]) => ({ label
                 @sort="sortBy"
             >
                 <template #cell-action="{ value }">
-                    <Badge :variant="((ADMIN_LOG_ACTIONS as any)[value as string]?.color ?? 'muted')">
-                        {{ (ADMIN_LOG_ACTIONS as any)[value as string]?.label ?? value }}
-                    </Badge>
+                    <Tag :value="value as string" :options="ADMIN_LOG_ACTIONS" />
                 </template>
                 <template #cell-module="{ value }">
-                    <Badge variant="muted" class="font-mono">{{ value ?? '-' }}</Badge>
+                    <Tag :value="(value as string | null)" mono />
                 </template>
                 <template #actions="{ row }">
-                    <Button size="icon-xs" variant="ghost" :aria-label="t('common.detail')" @click="detail.open(row)">
-                        <Eye class="h-3.5 w-3.5" />
-                    </Button>
+                    <RowActions :items="[{ label: t('common.detail'), icon: Eye, onClick: () => detail.open(row as LogRow) }]" />
                 </template>
             </DataTable>
         </div>
@@ -126,9 +117,7 @@ const actionOptions = Object.entries(ADMIN_LOG_ACTIONS).map(([k, v]) => ({ label
                         </div>
                         <div>
                             <p class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{{ t('logs.admin.fieldAction') }}</p>
-                            <Badge :variant="((ADMIN_LOG_ACTIONS as any)[detail.data.value.action]?.color ?? 'muted')">
-                                {{ (ADMIN_LOG_ACTIONS as any)[detail.data.value.action]?.label ?? detail.data.value.action }}
-                            </Badge>
+                            <Tag :value="detail.data.value.action" :options="ADMIN_LOG_ACTIONS" />
                         </div>
                     </div>
 

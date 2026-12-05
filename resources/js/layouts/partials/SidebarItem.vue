@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { ChevronRight, Folder } from 'lucide-vue-next';
 import type { ModuleNode } from '@/types';
 import { cn } from '@/lib/utils';
 import { resolveIcon } from '@/lib/icon';
 import { useNavLabel } from '@/composables/useNavLabel';
+import { containsActive, isUrlActive, useSidebarState } from '@/composables/useSidebarState';
 
 const props = defineProps<{ node: ModuleNode; collapsed: boolean; depth?: number }>();
-const open = ref(false);
 const page = usePage();
+const sidebar = useSidebarState();
 const { moduleLabel } = useNavLabel();
 const label = computed(() => moduleLabel(props.node.name, props.node.label));
 
-const currentPath = computed(() => (page.url ?? ''));
+const isActive = computed(() => isUrlActive(props.node.url, page.url ?? ''));
 
-const isActive = computed(() => {
-    if (!props.node.url) return false;
-    return currentPath.value === props.node.url || currentPath.value.startsWith(props.node.url + '/');
-});
+// Folder yang memuat halaman aktif selalu terbuka saat render pertama,
+// supaya item yang baru diklik tidak tersembunyi setelah navigasi.
+if (!props.node.url && containsActive(props.node, page.url ?? '')) sidebar.open(props.node.id);
+
+const open = computed(() => sidebar.isOpen(props.node.id));
 
 const Icon = computed(() => resolveIcon(props.node.icon, Folder));
 
@@ -32,6 +34,7 @@ const padLeft = computed(() => (props.depth ?? 0) * 16);
             v-if="isLeaf"
             :href="node.url!"
             :prefetch="'hover'"
+            :aria-current="isActive ? 'page' : undefined"
             :class="
                 cn(
                     'group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium',
@@ -57,7 +60,8 @@ const padLeft = computed(() => (props.depth ?? 0) * 16);
                 )
             "
             :style="{ paddingLeft: padLeft + 12 + 'px' }"
-            @click="open = !open"
+            :aria-expanded="open"
+            @click="sidebar.toggle(node.id)"
         >
             <component :is="Icon" class="h-[18px] w-[18px] shrink-0" />
             <span v-if="!collapsed" class="truncate flex-1 text-left">{{ label }}</span>

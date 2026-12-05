@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { usePage, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { X } from 'lucide-vue-next';
 import SidebarItem from './SidebarItem.vue';
 import { cn } from '@/lib/utils';
 import { useNavLabel } from '@/composables/useNavLabel';
+import { useSidebarState } from '@/composables/useSidebarState';
 import type { MenuGroup } from '@/types';
 
 defineProps<{ collapsed: boolean; mobileOpen: boolean }>();
@@ -17,6 +18,32 @@ const { groupLabel } = useNavLabel();
 const menu = computed<MenuGroup[]>(() => (page.props.menu as MenuGroup[]) ?? []);
 const appName = computed(() => (page.props.app as { name?: string })?.name ?? 'LaraCorz');
 const initial = computed(() => appName.value.charAt(0).toUpperCase());
+
+// Sidebar di-mount ulang tiap navigasi (AppLayout ada di tiap halaman), jadi posisi
+// scroll <nav> dipulihkan dari useSidebarState. onMounted jalan sebelum paint → tanpa kedip.
+const sidebar = useSidebarState();
+const navRef = ref<HTMLElement | null>(null);
+
+onMounted(() => {
+    const nav = navRef.value;
+    if (!nav) return;
+    nav.scrollTop = sidebar.savedScroll();
+
+    // Kunjungan pertama / deep-link: pastikan item aktif kelihatan.
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    const navRect = nav.getBoundingClientRect();
+    const itemRect = active.getBoundingClientRect();
+    if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+        // Hitung manual (bukan scrollIntoView) supaya hanya <nav> yang bergeser, bukan halaman.
+        nav.scrollTop += itemRect.top - navRect.top - (navRect.height - itemRect.height) / 2;
+        sidebar.saveScroll(nav.scrollTop);
+    }
+});
+
+function onNavScroll(): void {
+    if (navRef.value) sidebar.saveScroll(navRef.value.scrollTop);
+}
 </script>
 
 <template>
@@ -50,7 +77,7 @@ const initial = computed(() => appName.value.charAt(0).toUpperCase());
             </button>
         </div>
 
-        <nav class="overflow-y-auto h-[calc(100vh-4rem)] py-3">
+        <nav ref="navRef" class="overflow-y-auto overscroll-contain h-[calc(100vh-4rem)] py-3" @scroll.passive="onNavScroll">
             <div v-for="group in menu" :key="group.id" class="mb-4">
                 <div
                     v-if="!collapsed"
